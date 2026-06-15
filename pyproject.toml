@@ -1,0 +1,166 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "branchpoint"
+description = "git for your agent's entire OS — checkpoint / rewind / branch / diff an AI agent's running state (memory + disk + kernel). Built on PandaStack."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "PandaStack contributors" }]
+maintainers = [{ name = "PandaStack contributors" }]
+keywords = [
+    "ai-agents",
+    "checkpoint",
+    "snapshot",
+    "microvm",
+    "firecracker",
+    "pandastack",
+    "sandbox",
+    "time-travel",
+    "version-control",
+    "langgraph",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Version Control",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+# Single source of truth: src/branchpoint/__init__.py:__version__
+dynamic = ["version"]
+dependencies = [
+    "pandastack>=0.3.0",
+]
+
+[project.optional-dependencies]
+# The base package NEVER hard-depends on langgraph; the adapter imports lazily.
+langgraph = [
+    "langgraph-checkpoint>=2.0",
+]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "mypy>=1.8",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+branchpoint = "branchpoint.cli.main:main"
+
+[project.urls]
+Homepage = "https://github.com/pandastack-io/branchpoint"
+Repository = "https://github.com/pandastack-io/branchpoint"
+Issues = "https://github.com/pandastack-io/branchpoint/issues"
+Changelog = "https://github.com/pandastack-io/branchpoint/blob/main/CHANGELOG.md"
+
+# ---------------------------------------------------------------------------
+# Build (hatchling) — src layout, version read dynamically from the package.
+# ---------------------------------------------------------------------------
+[tool.hatch.version]
+path = "src/branchpoint/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/branchpoint"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/examples",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+]
+
+# ---------------------------------------------------------------------------
+# Ruff — lint + format.
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests", "examples"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort
+    "W",   # pycodestyle warnings
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+]
+ignore = [
+    "E501", # line length handled by the formatter
+    "B008", # function call in default argument (used intentionally for policies)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests freely reach into internals, use broad asserts, and build kwargs dicts.
+"tests/**" = ["B", "SIM", "C408"]
+"examples/**" = ["B", "SIM", "UP", "C408"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["branchpoint"]
+
+# ---------------------------------------------------------------------------
+# mypy — strict, package is fully typed (ships py.typed).
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_reexport = true
+files = ["src/branchpoint"]
+
+[[tool.mypy.overrides]]
+# The SDK and optional langgraph dep are not type-checked here.
+module = ["pandastack.*", "langgraph.*", "filelock.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Tests are not held to strict typing.
+module = ["tests.*"]
+ignore_errors = true
+
+# ---------------------------------------------------------------------------
+# pytest — offline by default; the `live` marker is opt-in.
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = ["tests"]
+# Live tests hit a real PandaStack account; excluded by default so CI is offline.
+addopts = "-ra -m 'not live'"
+markers = [
+    "live: tests that hit a real PandaStack account (require BRANCHPOINT_LIVE=1)",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["branchpoint"]
+omit = [
+    "*/integrations/langgraph.py",  # exercised only when the extra is installed
+    "*/integration/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@(abc\\.)?abstractmethod",
+]
